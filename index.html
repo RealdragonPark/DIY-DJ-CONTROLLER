@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DIY DJ Controller CC — 실시간 DSP & 하드웨어 DJ 컨트롤러</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', '맑은 고딕', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Consolas', 'monospace'],
+          },
+          colors: {
+            adobe: {
+              bg: '#0e0e11',
+              surface: '#16161a',
+              card: '#1c1c22',
+              elevated: '#24242c',
+              border: '#2d2d37',
+              blue: '#1473e6',
+              blueHover: '#0d66d0',
+              sky: '#38bdf8',
+              cyan: '#06b6d4',
+              violet: '#a855f7',
+              rose: '#f43f5e',
+              emerald: '#4ade80',
+              orange: '#fb923c',
+              amber: '#facc15',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Adobe Spectrum Dark 커스텀 스타일 */
+    body {
+      background-color: #0e0e11;
+      color: #f4f4f6;
+      overflow-x: hidden;
+    }
+
+    .adobe-grid-bg {
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(20, 115, 230, 0.16), transparent 38%),
+        radial-gradient(circle at 82% 22%, rgba(168, 85, 247, 0.14), transparent 40%),
+        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+    }
+
+    .cc-rainbow-bar {
+      background: linear-gradient(90deg, #1473e6 0%, #38bdf8 25%, #06b6d4 50%, #a855f7 75%, #f43f5e 100%);
+    }
+
+    .cc-text-gradient {
+      background: linear-gradient(135deg, #ffffff 15%, #38bdf8 55%, #c084fc 95%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    @keyframes hotspotPulse {
+      0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.75); }
+      70% { box-shadow: 0 0 0 12px rgba(56, 189, 248, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+    }
+    .hotspot-pin {
+      animation: hotspotPulse 2.2s infinite;
+    }
+
+    /* Adobe Spectrum 스타일 슬라이더 */
+    input[type="range"].spectrum-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #2d2d37;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"].spectrum-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #1473e6;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    input[type="range"].spectrum-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      border-color: #38bdf8;
+    }
+
+    /* 가상 로터리 노브 스타일 */
+    .rotary-knob {
+      background: radial-gradient(circle at 35% 30%, #32323e 0%, #18181f 75%, #0e0e12 100%);
+      box-shadow:
+        0 8px 18px rgba(0, 0, 0, 0.65),
+        inset 0 1px 1px rgba(255, 255, 255, 0.15);
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-adobe-blue selection:text-white">
+
+  <!-- 최상단 Adobe Creative Cloud 스타일 컬러 바 -->
+  <div class="h-1 w-full cc-rainbow-bar"></div>
+
+  <!-- 상단 내비게이션 바 -->
+  <header class="sticky top-0 z-50 border-b border-adobe-border bg-[#0e0e11]/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+      <a href="#" class="flex items-center gap-3 group">
+        <div class="relative flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-[#0b1f3a] to-[#1a1033] border border-[#38bdf8]/50 shadow-lg shadow-blue-500/10 transition-transform group-hover:scale-105">
+          <svg class="h-6 w-6" viewBox="0 0 32 32" fill="none">
+            <rect x="2" y="2" width="28" height="28" rx="6" fill="url(#djGrad)" fill-opacity="0.22"/>
+            <text x="6.5" y="21.5" fill="#38bdf8" font-family="Inter, sans-serif" font-weight="800" font-size="14.5" letter-spacing="-0.5">Dj</text>
+            <defs>
+              <linearGradient id="djGrad" x1="2" y1="2" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#38bdf8"/>
+                <stop offset="1" stop-color="#a855f7"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="flex flex-col">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-bold tracking-tight text-white sm:text-base">DIY DJ Controller</span>
+            <span class="rounded bg-adobe-blue/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-adobe-sky border border-adobe-sky/30">DSP EDITION</span>
+          </div>
+          <span class="hidden text-[11px] text-zinc-400 sm:block">Arduino Hardware + Real-Time Python Audio Engine</span>
+        </div>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-zinc-300">
+        <a href="#overview" class="hover:text-white transition-colors">개요</a>
+        <a href="#hardware" class="hover:text-white transition-colors">하드웨어 구조</a>
+        <a href="#simulator" class="hover:text-white transition-colors">실시간 DSP 시뮬레이터</a>
+        <a href="#architecture" class="hover:text-white transition-colors">핵심 기술</a>
+      </nav>
+
+      <div class="flex items-center gap-2.5">
+        <a href="#simulator" class="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-adobe-border bg-adobe-card px-3.5 py-1.5 text-xs font-semibold text-zinc-200 hover:border-zinc-500 hover:text-white transition-all">
+          <span class="h-2 w-2 rounded-full bg-adobe-emerald animate-pulse"></span>
+          7 FX 라이브 데모
+        </a>
+        <button onclick="openDownloadModal()" class="inline-flex items-center gap-2 rounded-full bg-adobe-blue px-4 py-1.5 text-xs font-bold text-white shadow-md shadow-blue-600/25 hover:bg-adobe-blueHover transition-all cursor-pointer">
+          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+          </svg>
+          <span>Windows .exe 배포판</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 히어로 섹션 -->
+  <section id="overview" class="adobe-grid-bg relative border-b border-adobe-border pt-12 pb-20 lg:pt-20 lg:pb-28">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+
+        <!-- 좌측 카피라이팅 -->
+        <div class="lg:col-span-6 space-y-6">
+          <div class="inline-flex items-center gap-2 rounded-full border border-adobe-border bg-adobe-surface/90 px-3.5 py-1.5 text-xs font-mono text-zinc-300">
+            <span class="flex h-2 w-2 rounded-full bg-adobe-sky"></span>
+            <span>CREATIVE AUDIO HARDWARE &amp; REAL-TIME DSP</span>
+          </div>
+
+          <h1 class="text-3xl font-extrabold tracking-tight sm:text-5xl lg:text-[52px] lg:leading-[1.15]">
+            손끝에서 완성되는<br />
+            <span class="cc-text-gradient">실시간 DJ 퍼포먼스</span>
+          </h1>
+
+          <p class="max-w-xl text-base leading-relaxed text-zinc-300 sm:text-lg">
+            아두이노 기반의 직관적인 물리 컨트롤러와 <strong class="text-white font-semibold">WSOLA 타임 스트레칭·공명 Biquad 필터</strong>가 결합된 올인원 오디오 워크스테이션. Nextion 터치 턴테이블과 7가지 실시간 이펙트로 어떤 트랙이든 즉석에서 리믹스하세요.
+          </p>
+
+          <div class="grid grid-cols-3 gap-3 pt-1 max-w-lg">
+            <div class="rounded-xl border border-adobe-border bg-adobe-surface/80 p-3">
+              <div class="font-mono text-lg font-bold text-adobe-sky sm:text-xl">7 FX</div>
+              <div class="text-xs text-zinc-400">실시간 DSP 이펙트</div>
+            </div>
+            <div class="rounded-xl border border-adobe-border bg-adobe-surface/80 p-3">
+              <div class="font-mono text-lg font-bold text-adobe-cyan sm:text-xl">32-Band</div>
+              <div class="text-xs text-zinc-400">로그 주파수 스펙트럼</div>
+            </div>
+            <div class="rounded-xl border border-adobe-border bg-adobe-surface/80 p-3">
+              <div class="font-mono text-lg font-bold text-adobe-violet sm:text-xl">Key Lock</div>
+              <div class="text-xs text-zinc-400">음정 고정 템포 제어</div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3.5 pt-2">
+            <a href="#simulator" class="inline-flex items-center justify-center gap-2 rounded-full bg-adobe-blue px-6 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/30 hover:bg-adobe-blueHover transition-all">
+              <span>인터랙티브 DSP 데모 체험</span>
+              <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+              </svg>
+            </a>
+            <a href="#hardware" class="inline-flex items-center justify-center gap-2 rounded-full border border-adobe-border bg-adobe-card px-6 py-3 text-sm font-semibold text-zinc-200 hover:border-zinc-500 hover:text-white transition-all">
+              <span>하드웨어 구조 살펴보기</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- 우측 쇼케이스 뷰어 -->
+        <div class="lg:col-span-6">
+          <div class="rounded-2xl border border-adobe-border bg-adobe-surface p-3 shadow-2xl shadow-black/70">
+            <div class="mb-3 flex items-center justify-between border-b border-adobe-border pb-2.5 px-1">
+              <div class="flex items-center gap-1.5">
+                <span class="h-2.5 w-2.5 rounded-full bg-[#ff5f56]"></span>
+                <span class="h-2.5 w-2.5 rounded-full bg-[#ffbd2e]"></span>
+                <span class="h-2.5 w-2.5 rounded-full bg-[#27c93f]"></span>
+                <span class="ml-2 font-mono text-[11px] text-zinc-400">STUDIO WORKSPACE</span>
+              </div>
+
+              <div class="flex rounded-lg bg-adobe-bg p-1 border border-adobe-border text-xs font-semibold">
+                <button id="tab-dual" onclick="switchHeroView('dual')" class="rounded-md bg-adobe-blue px-2.5 py-1 text-white transition-all cursor-pointer">통합 뷰</button>
+                <button id="tab-hw" onclick="switchHeroView('hw')" class="rounded-md px-2.5 py-1 text-zinc-400 hover:text-white transition-all cursor-pointer">실제 기기</button>
+                <button id="tab-gui" onclick="switchHeroView('gui')" class="rounded-md px-2.5 py-1 text-zinc-400 hover:text-white transition-all cursor-pointer">소프트웨어 GUI</button>
+              </div>
+            </div>
+
+            <div id="hero-view-container" class="grid grid-cols-1 gap-3 sm:grid-cols-12">
+              <div id="card-hw" class="sm:col-span-7 relative overflow-hidden rounded-xl border border-adobe-border bg-[#0b0b0e] group">
+                <div class="absolute top-2.5 left-2.5 z-10 flex items-center gap-1.5 rounded-md bg-black/75 px-2.5 py-1 backdrop-blur-md border border-white/10">
+                  <span class="h-2 w-2 rounded-full bg-adobe-emerald"></span>
+                  <span class="font-mono text-[10px] font-bold text-zinc-200">HARDWARE PROTOTYPE</span>
+                </div>
+                <img
+                  src="device.jpg"
+                  alt="자작 아두이노 DIY DJ 컨트롤러 실제 외관"
+                  class="h-full max-h-[340px] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  onerror="this.onerror=null; this.src='https://placehold.co/720x480/16161a/38bdf8?text=DIY+DJ+Controller+Hardware+(1000014742.jpg)';"
+                />
+                <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-3">
+                  <p class="text-xs font-semibold text-white">Nextion HMI + 조이스틱 + 7 택트 스위치</p>
+                  <p class="text-[11px] text-zinc-300">반투명 인클로저 내부 아두이노 배선 및 실시간 LED 인디케이터</p>
+                </div>
+              </div>
+
+              <div id="card-gui" class="sm:col-span-5 relative overflow-hidden rounded-xl border border-adobe-border bg-[#121215] group">
+                <div class="absolute top-2.5 left-2.5 z-10 flex items-center gap-1.5 rounded-md bg-black/75 px-2.5 py-1 backdrop-blur-md border border-white/10">
+                  <span class="h-2 w-2 rounded-full bg-adobe-sky"></span>
+                  <span class="font-mono text-[10px] font-bold text-zinc-200">DSP ENGINE GUI</span>
+                </div>
+                <img
+                  src="program.jpg"
+                  alt="DIY DJ Controller - Spectrum & Track Player 실행 화면"
+                  class="h-full max-h-[340px] w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
+                  onerror="this.onerror=null; this.src='https://placehold.co/540x680/121215/38bdf8?text=Spectrum+%26+Track+Player+GUI+(1000014735.png)';"
+                />
+                <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/95 via-black/60 to-transparent p-3">
+                  <p class="text-xs font-semibold text-adobe-sky">Spectrum &amp; Track Player</p>
+                  <p class="text-[11px] text-zinc-300">32밴드 FFT &amp; D2~D8 이펙트 모니터</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- 섹션 1: 인터랙티브 하드웨어 구조 탐색기 -->
+  <section id="hardware" class="border-b border-adobe-border py-20">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="mb-12 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <div>
+          <span class="font-mono text-xs font-bold uppercase tracking-wider text-adobe-sky">01 / HARDWARE ARCHITECTURE</span>
+          <h2 class="mt-2 text-2xl font-bold text-white sm:text-4xl">직관적인 물리 인터페이스 설계</h2>
+        </div>
+        <p class="max-w-md text-sm text-zinc-400">
+          사진 위의 번호 핀을 클릭해 각 물리 부품이 실제 DSP 오디오 엔진과 어떻게 연동되는지 확인해 보세요.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 items-center">
+        <div class="lg:col-span-7">
+          <div class="relative overflow-hidden rounded-2xl border border-adobe-border bg-adobe-surface p-2 shadow-xl">
+            <div class="relative overflow-hidden rounded-xl">
+              <img
+                src="device.jpg"
+                alt="하드웨어 부품 배치도"
+                class="w-full h-auto object-cover"
+                onerror="this.onerror=null; this.src='https://placehold.co/800x500/16161a/38bdf8?text=Hardware+Hotspot+Map';"
+              />
+
+              <!-- 핫스팟 1: 좌측 상단 로터리 노브 -->
+              <button onclick="selectHotspot(0)" id="pin-0" style="top: 29%; left: 17.5%;"
+                class="hotspot-pin absolute -translate-x-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-adobe-blue text-xs font-bold text-white ring-2 ring-white transition-transform hover:scale-110 cursor-pointer">
+                1
+              </button>
+
+              <!-- 핫스팟 2: 중앙 상단 Nextion 디스플레이 -->
+              <button onclick="selectHotspot(1)" id="pin-1" style="top: 25%; left: 46%;"
+                class="hotspot-pin absolute -translate-x-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-adobe-cyan text-xs font-bold text-zinc-950 ring-2 ring-white transition-transform hover:scale-110 cursor-pointer">
+                2
+              </button>
+
+              <!-- 핫스팟 3: 하단 컬러 택트 스위치 배열 -->
+              <button onclick="selectHotspot(2)" id="pin-2" style="top: 55%; left: 41%;"
+                class="hotspot-pin absolute -translate-x-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-adobe-rose text-xs font-bold text-white ring-2 ring-white transition-transform hover:scale-110 cursor-pointer">
+                3
+              </button>
+
+              <!-- 핫스팟 4: 우측 2축 조이스틱 -->
+              <button onclick="selectHotspot(3)" id="pin-3" style="top: 30%; left: 82%;"
+                class="hotspot-pin absolute -translate-x-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-adobe-violet text-xs font-bold text-white ring-2 ring-white transition-transform hover:scale-110 cursor-pointer">
+                4
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 space-y-3" id="hotspot-list">
+          <!-- JS로 렌더링됨 -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 섹션 2: 인터랙티브 실시간 DSP & 스펙트럼 시뮬레이터 -->
+  <section id="simulator" class="border-b border-adobe-border bg-[#0b0b0e] py-20">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <div>
+          <span class="font-mono text-xs font-bold uppercase tracking-wider text-adobe-violet">02 / INTERACTIVE DSP WORKSPACE</span>
+          <h2 class="mt-2 text-2xl font-bold text-white sm:text-4xl">실시간 스펙트럼 &amp; 7종 이펙트 시뮬레이터</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="btn-web-audio" onclick="toggleWebAudio()" class="inline-flex items-center gap-2 rounded-full bg-adobe-emerald px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-lg shadow-emerald-500/20 hover:brightness-110 transition-all cursor-pointer">
+            <span>▶ 시뮬레이터 오디오 재생</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        <!-- 좌측: 실제 GUI 복제 대시보드 -->
+        <div class="lg:col-span-7">
+          <div class="rounded-2xl border border-[#27272a] bg-[#121215] p-5 shadow-2xl">
+            <div class="mb-4 flex items-center justify-between border-b border-[#27272a] pb-3">
+              <div class="flex items-center gap-2">
+                <span class="h-3 w-3 rounded-full bg-adobe-sky"></span>
+                <span class="text-xs font-semibold text-zinc-300">DIY DJ Controller - Spectrum &amp; Track Player</span>
+              </div>
+              <span id="sim-status-pill" class="rounded bg-zinc-800 px-2.5 py-0.5 font-mono text-[10px] font-bold text-zinc-400 border border-zinc-700">
+                ● STANDBY (오디오 재생을 눌러 청음)
+              </span>
+            </div>
+
+            <!-- 현재 재생 정보 & 프로그레스 바 -->
+            <div class="text-center">
+              <div id="sim-track-title" class="text-base font-bold text-[#38bdf8] sm:text-lg">
+                재생 중: Example.mp3
+              </div>
+              <div id="sim-time-readout" class="mt-1 font-mono text-xs font-bold text-[#e4e4e7] sm:text-sm">
+                현재 02:37 &nbsp;/&nbsp; 총 시간 03:23 &nbsp;|&nbsp; 템포 1.12x (KEY LOCK)
+              </div>
+              <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#27272a]">
+                <div id="sim-progress-bar" class="h-full bg-[#38bdf8] transition-all duration-150" style="width: 77%;"></div>
+              </div>
+            </div>
+
+            <!-- 32-Band 실시간 주파수 스펙트럼 캔버스 -->
+            <div class="mt-5">
+              <div class="mb-1.5 flex items-center justify-between">
+                <span class="font-mono text-[10px] font-bold tracking-wider text-[#71717a]">REAL-TIME FREQUENCY SPECTRUM (BASS → TREBLE)</span>
+                <span class="font-mono text-[10px] text-zinc-500">FFT 2048 • 44.1kHz</span>
+              </div>
+              <div class="rounded-lg border border-[#27272a] bg-[#18181c] p-2">
+                <canvas id="spectrum-canvas" class="h-36 w-full block"></canvas>
+              </div>
+            </div>
+
+            <!-- 7 EFFECTS REAL-TIME STATUS (D2 ~ D8) -->
+            <div class="mt-5">
+              <div class="mb-1.5 flex items-center justify-between">
+                <span class="font-mono text-[10px] font-bold tracking-wider text-[#71717a]">7 EFFECTS REAL-TIME STATUS (D2 ~ D8) — 카드를 클릭해 선택</span>
+                <span class="font-mono text-[10px] text-adobe-sky">CLICK CARD TO EDIT</span>
+              </div>
+              <div id="fx-cards-grid" class="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-7">
+                <!-- JS로 7개 이펙트 카드 동적 렌더링 -->
+              </div>
+            </div>
+
+            <!-- 트랙 리스트 박스 -->
+            <div class="mt-5">
+              <div class="mb-1.5 font-sans text-xs font-bold text-[#a1a1aa]">
+                MUSIC FOLDER [music] (노래를 클릭하면 재생이 시작됩니다)
+              </div>
+              <div id="sim-track-list" class="divide-y divide-[#27272a] rounded-lg border border-[#27272a] bg-[#1e1e24] text-xs">
+                <!-- JS로 트랙 목록 렌더링 -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 우측: 가상 하드웨어 컨트롤 패드 (로터리 노브 + 슬라이더 + 조이스틱) -->
+        <div class="lg:col-span-5 flex flex-col justify-between space-y-5">
+          <div class="rounded-2xl border border-adobe-border bg-adobe-surface p-6 space-y-5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="font-mono text-[11px] font-bold text-adobe-sky">VIRTUAL HARDWARE DECK</span>
+                <h3 class="mt-1 text-lg font-bold text-white">가상 컨트롤러 조작 패널</h3>
+              </div>
+              <button onclick="resetAllEffects()" class="rounded-lg border border-adobe-border bg-adobe-card px-3 py-1.5 text-xs font-semibold text-zinc-300 hover:border-zinc-500 hover:text-white transition-all cursor-pointer">
+                전체 초기화
+              </button>
+            </div>
+
+            <!-- 1. 선택된 이펙트 로터리 노브 & 슬라이더 (A0) -->
+            <div class="rounded-xl border border-adobe-border bg-adobe-card p-4 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-[11px] font-mono text-zinc-400">ACTIVE PARAMETER (ANALOG A0)</div>
+                  <div id="ctrl-selected-fx-name" class="text-sm font-bold text-adobe-sky">D2 PITCH (+1.3st)</div>
+                </div>
+                <span id="ctrl-knob-pct" class="rounded bg-adobe-bg px-2.5 py-1 font-mono text-xs font-bold text-white border border-adobe-border">59%</span>
+              </div>
+
+              <!-- 로터리 노브 + 가로 슬라이더 조합 -->
+              <div class="flex items-center gap-4">
+                <div class="flex flex-col items-center">
+                  <div id="virtual-knob" title="위아래로 드래그하여 노브 회전"
+                    class="rotary-knob relative h-16 w-16 rounded-full border border-zinc-600 flex items-center justify-center cursor-ns-resize select-none">
+                    <div id="virtual-knob-indicator" class="absolute inset-0 flex justify-center pt-1.5" style="transform: rotate(24deg);">
+                      <span class="h-3.5 w-1 rounded-full bg-adobe-sky shadow-[0_0_6px_#38bdf8]"></span>
+                    </div>
+                  </div>
+                  <span class="mt-1 font-mono text-[9px] text-zinc-500">DRAG KNOB</span>
+                </div>
+
+                <div class="flex-1 space-y-2">
+                  <input id="ctrl-knob-slider" type="range" min="0" max="100" value="59" class="spectrum-slider w-full" />
+                  <div class="flex justify-between font-mono text-[10px] text-zinc-500">
+                    <span>0% (MIN)</span>
+                    <span>50%</span>
+                    <span>100% (MAX)</span>
+                  </div>
+                  <p id="ctrl-fx-hint" class="text-[11px] text-zinc-300 leading-snug">
+                    중앙(47~53%) 기준 좌우로 조절 시 -7.0st ~ +7.0st 음정 시프트가 적용됩니다.
+                  </p>
+                </div>
+              </div>
+
+              <!-- 빠른 프리셋 버튼 (GATE / TAPE / REPEAT / ECHO 즉시 테스트용) -->
+              <div class="pt-1 border-t border-adobe-border/70">
+                <div class="mb-1.5 font-mono text-[10px] text-zinc-400">빠른 이펙트 테스트 프리셋:</div>
+                <div class="grid grid-cols-4 gap-1.5 text-[11px] font-semibold">
+                  <button onclick="applyQuickFx(1, 55)" class="rounded bg-adobe-surface py-1.5 text-adobe-rose border border-adobe-rose/30 hover:bg-adobe-rose/15 cursor-pointer">GATE 55%</button>
+                  <button onclick="applyQuickFx(2, 65)" class="rounded bg-adobe-surface py-1.5 text-adobe-orange border border-adobe-orange/30 hover:bg-adobe-orange/15 cursor-pointer">TAPE 0.4x</button>
+                  <button onclick="applyQuickFx(3, 60)" class="rounded bg-adobe-surface py-1.5 text-adobe-amber border border-adobe-amber/30 hover:bg-adobe-amber/15 cursor-pointer">REPEAT</button>
+                  <button onclick="applyQuickFx(4, 58)" class="rounded bg-adobe-surface py-1.5 text-adobe-emerald border border-adobe-emerald/30 hover:bg-adobe-emerald/15 cursor-pointer">ECHO 58%</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Nextion 템포 슬라이더 (h0) -->
+            <div class="rounded-xl border border-adobe-border bg-adobe-card p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-white">Nextion 템포 슬라이더 (WSOLA Key Lock)</span>
+                <span id="ctrl-tempo-val" class="font-mono text-xs font-bold text-adobe-cyan">1.12x</span>
+              </div>
+              <input id="ctrl-tempo-slider" type="range" min="0" max="100" value="62" class="spectrum-slider w-full" />
+              <div class="flex justify-between font-mono text-[10px] text-zinc-500">
+                <span>0.50x (SLOW)</span>
+                <span>1.00x (NORMAL)</span>
+                <span>1.50x (FAST)</span>
+              </div>
+            </div>
+
+            <!-- 3. 조이스틱 스크래치 (A5) -->
+            <div class="rounded-xl border border-adobe-border bg-adobe-card p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-white">조이스틱(A5) 바이닐 스크래치</span>
+                <span id="ctrl-scratch-state" class="font-mono text-[11px] text-zinc-400">NEUTRAL</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button
+                  onmousedown="setScratchMode('REWIND')" onmouseup="setScratchMode('NONE')" onmouseleave="setScratchMode('NONE')"
+                  ontouchstart="setScratchMode('REWIND')" ontouchend="setScratchMode('NONE')"
+                  class="rounded-lg border border-adobe-border bg-adobe-surface py-2.5 text-xs font-bold text-adobe-rose hover:bg-adobe-rose/15 active:scale-95 transition-all cursor-pointer select-none">
+                  ◀ REWIND (-2.5x)
+                </button>
+                <button
+                  onmousedown="setScratchMode('FORWARD')" onmouseup="setScratchMode('NONE')" onmouseleave="setScratchMode('NONE')"
+                  ontouchstart="setScratchMode('FORWARD')" ontouchend="setScratchMode('NONE')"
+                  class="rounded-lg border border-adobe-border bg-adobe-surface py-2.5 text-xs font-bold text-adobe-emerald hover:bg-adobe-emerald/15 active:scale-95 transition-all cursor-pointer select-none">
+                  FORWARD (+2.5x) ▶
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 섹션 3: Bento Grid 핵심 기술 & 아키텍처 -->
+  <section id="architecture" class="py-20">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="mb-12">
+        <span class="font-mono text-xs font-bold uppercase tracking-wider text-adobe-cyan">03 / CORE DSP &amp; ENGINEERING</span>
+        <h2 class="mt-2 text-2xl font-bold text-white sm:text-4xl">프로급 DJ 퍼포먼스를 위한 소프트웨어 아키텍처</h2>
+      </div>
+
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-12">
+        <div class="md:col-span-7 rounded-2xl border border-adobe-border bg-adobe-surface p-7 flex flex-col justify-between hover:border-adobe-sky/50 transition-colors">
+          <div>
+            <div class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-adobe-sky/15 text-adobe-sky font-mono font-bold text-sm border border-adobe-sky/30">
+              WSOLA
+            </div>
+            <h3 class="mt-4 text-xl font-bold text-white">파형 유사도 기반 타임 스트레칭 &amp; 키 고정</h3>
+            <p class="mt-2.5 text-sm leading-relaxed text-zinc-300">
+              단순 배속 재생 시 목소리가 변조되는 문제를 해결하기 위해 <strong>WSOLA(Waveform Similarity Overlap-Add)</strong> 알고리즘을 자체 구현했습니다. Nextion 슬라이더로 템포를 0.5x~1.5x까지 조절해도 원곡의 음정(Key)을 그대로 유지하거나, D2 피치 시프트로 ±7반음까지 독립 조절할 수 있습니다.
+            </p>
+          </div>
+          <div class="mt-6 flex flex-wrap gap-2 font-mono text-[11px] text-zinc-400">
+            <span class="rounded bg-adobe-card px-2.5 py-1 border border-adobe-border">75ms Hann Grain</span>
+            <span class="rounded bg-adobe-card px-2.5 py-1 border border-adobe-border">Cross-Correlation Search</span>
+            <span class="rounded bg-adobe-card px-2.5 py-1 border border-adobe-border">±7 Semitones</span>
+          </div>
+        </div>
+
+        <div class="md:col-span-5 rounded-2xl border border-adobe-border bg-adobe-surface p-7 flex flex-col justify-between hover:border-adobe-orange/50 transition-colors">
+          <div>
+            <div class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-adobe-orange/15 text-adobe-orange font-mono font-bold text-sm border border-adobe-orange/30">
+              LOCK
+            </div>
+            <h3 class="mt-4 text-xl font-bold text-white">스마트 노브 픽업 잠금 (Soft Takeover)</h3>
+            <p class="mt-2.5 text-sm leading-relaxed text-zinc-300">
+              단일 가변저항(A0)으로 7가지 이펙트와 Windows 마스터 볼륨을 전환할 때 값이 갑자기 튀는 현상을 방지합니다. 기존 저장값 근처에 노브가 도달하기 전까지 <span class="font-mono text-adobe-orange">LOCK</span> 상태로 대기하여 매끄러운 믹싱을 보장합니다.
+            </p>
+          </div>
+          <div class="mt-6 font-mono text-xs text-adobe-orange">
+            ● 상태 배지 실시간 피드백 지원
+          </div>
+        </div>
+
+        <div class="md:col-span-5 rounded-2xl border border-adobe-border bg-adobe-surface p-7 flex flex-col justify-between hover:border-adobe-violet/50 transition-colors">
+          <div>
+            <div class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-adobe-violet/15 text-adobe-violet font-mono font-bold text-sm border border-adobe-violet/30">
+              IIR
+            </div>
+            <h3 class="mt-4 text-xl font-bold text-white">공명 Biquad LPF / HPF &amp; 에코 딜레이</h3>
+            <p class="mt-2.5 text-sm leading-relaxed text-zinc-300">
+              2차 IIR 공명 필터(Q=2.8 / 2.6)로 클럽 DJ 믹서 특유의 묵직한 필터 스윕을 구현했으며, 링 버퍼 기반 에코 딜레이와 비트 리피트(30ms~450ms 루프)로 역동적인 빌드업 연출이 가능합니다.
+            </p>
+          </div>
+          <div class="mt-6 font-mono text-xs text-zinc-400">
+            LPF 120Hz~12kHz • HPF 30Hz~6kHz
+          </div>
+        </div>
+
+        <div class="md:col-span-7 rounded-2xl border border-adobe-border bg-adobe-surface p-7 flex flex-col justify-between hover:border-adobe-emerald/50 transition-colors">
+          <div>
+            <div class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-adobe-emerald/15 text-adobe-emerald font-mono font-bold text-sm border border-adobe-emerald/30">
+              EXE
+            </div>
+            <h3 class="mt-4 text-xl font-bold text-white">독립 실행형 Windows 배포 패키지</h3>
+            <p class="mt-2.5 text-sm leading-relaxed text-zinc-300">
+              파이썬이나 개발 환경이 설치되지 않은 PC에서도 실행할 수 있도록 단일 <code class="rounded bg-adobe-card px-1.5 py-0.5 font-mono text-xs text-adobe-sky">.exe</code> 파일로 패키징되었습니다. 시작 시 COM 포트 자동 감지 및 선택 팝업을 제공하며, 컨트롤러 미연결 시에도 스탠드얼론 트랙 플레이어로 동작합니다.
+            </p>
+          </div>
+          <div class="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px]">
+            <div class="rounded bg-adobe-card px-2.5 py-1.5 border border-adobe-border text-zinc-300">Python 3 + NumPy</div>
+            <div class="rounded bg-adobe-card px-2.5 py-1.5 border border-adobe-border text-zinc-300">SoundDevice WASAPI</div>
+            <div class="rounded bg-adobe-card px-2.5 py-1.5 border border-adobe-border text-zinc-300">Arduino UNO Serial</div>
+            <div class="rounded bg-adobe-card px-2.5 py-1.5 border border-adobe-border text-zinc-300">Nextion HMI Touch</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 푸터 -->
+  <footer class="border-t border-adobe-border bg-[#0a0a0d] py-10">
+    <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6 lg:px-8">
+      <div class="flex items-center gap-3">
+        <div class="flex h-7 w-7 items-center justify-center rounded bg-adobe-blue/20 border border-adobe-sky/40 font-sans text-xs font-extrabold text-adobe-sky">
+          Dj
+        </div>
+        <span class="text-xs font-semibold text-zinc-300">DIY DJ Controller — Spectrum &amp; Track Player</span>
+      </div>
+      <div class="font-mono text-[11px] text-zinc-500">
+        v1.0 Release • Windows 10/11 Standalone Executable • Hardware + DSP System
+      </div>
+    </div>
+  </footer>
+
+  <!-- 다운로드 안내 모달 -->
+  <div id="download-modal" onclick="if(event.target === this) closeDownloadModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl border border-adobe-border bg-adobe-surface p-6 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-adobe-border pb-3">
+        <div class="flex items-center gap-2">
+          <span class="h-2.5 w-2.5 rounded-full bg-adobe-blue"></span>
+          <h3 class="text-base font-bold text-white">Windows 배포판 실행 안내</h3>
+        </div>
+        <button type="button" onclick="closeDownloadModal()" class="text-zinc-400 hover:text-white cursor-pointer">✕</button>
+      </div>
+      <div class="mt-4 space-y-3 text-xs leading-relaxed text-zinc-300">
+        <p>배포 폴더에 아래 파일들을 함께 배치한 뒤 <strong class="text-white">DIY DJ CONTROLLER.exe</strong>를 실행하세요.</p>
+        <div class="rounded-lg border border-adobe-border bg-adobe-bg p-3 font-mono text-[11px] text-zinc-300">
+          📁 DIY DJ CONTROLLER_배포판/<br />
+          &nbsp;├── 🚀 DIY DJ CONTROLLER.exe<br />
+          &nbsp;├── 💿 turntable.wav (스크래치 효과음)<br />
+          &nbsp;└── 📂 music/ (MP3, WAV, FLAC, OGG 곡 폴더)
+        </div>
+        <p class="text-zinc-400">
+          * 실행 직후 나타나는 <strong class="text-zinc-200">시리얼 포트 선택 창</strong>에서 아두이노 COM 포트를 선택하거나, 기기 없이 실행할 수 있습니다.
+        </p>
+      </div>
+      <div class="mt-6 flex justify-end gap-2">
+        <button type="button" onclick="closeDownloadModal()" class="rounded-full border border-adobe-border px-4 py-2 text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer">
+          취소
+        </button>
+        <button type="button" onclick="confirmAndDownload(event)" class="rounded-full bg-adobe-blue px-5 py-2 text-xs font-bold text-white hover:bg-adobe-blueHover cursor-pointer">
+          확인 및 다운로드
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 히어로 뷰 전환 (통합 / 실제 기기 / GUI)
+    // ==========================================
+    function switchHeroView(mode) {
+      const cardHw = document.getElementById('card-hw');
+      const cardGui = document.getElementById('card-gui');
+      const tabs = {
+        dual: document.getElementById('tab-dual'),
+        hw: document.getElementById('tab-hw'),
+        gui: document.getElementById('tab-gui'),
+      };
+
+      Object.entries(tabs).forEach(([key, el]) => {
+        el.className = key === mode
+          ? 'rounded-md bg-adobe-blue px-2.5 py-1 text-white transition-all cursor-pointer'
+          : 'rounded-md px-2.5 py-1 text-zinc-400 hover:text-white transition-all cursor-pointer';
+      });
+
+      if (mode === 'dual') {
+        cardHw.classList.remove('hidden', 'sm:col-span-12');
+        cardHw.classList.add('sm:col-span-7');
+        cardGui.classList.remove('hidden', 'sm:col-span-12');
+        cardGui.classList.add('sm:col-span-5');
+      } else if (mode === 'hw') {
+        cardHw.classList.remove('hidden', 'sm:col-span-7');
+        cardHw.classList.add('sm:col-span-12');
+        cardGui.classList.add('hidden');
+      } else {
+        cardGui.classList.remove('hidden', 'sm:col-span-5');
+        cardGui.classList.add('sm:col-span-12');
+        cardHw.classList.add('hidden');
+      }
+    }
+
+    // ==========================================
+    // 2. 하드웨어 핫스팟 데이터 및 렌더링
+    // ==========================================
+    const hotspots = [
+      {
+        num: 1,
+        pin: 'ANALOG A0',
+        title: '로터리 가변저항 노브 (Master Volume & FX Knob)',
+        desc: '기본 상태에서는 Windows 시스템 마스터 볼륨을 조절하며, 이펙트 버튼과 조합 시 각 효과의 강도와 주파수를 정밀 제어합니다.',
+        badgeColor: 'bg-adobe-blue text-white',
+        borderColor: 'border-adobe-blue'
+      },
+      {
+        num: 2,
+        pin: 'UART TX/RX',
+        title: 'Nextion 3.5" 터치 디스플레이 & 템포 슬라이더',
+        desc: '좌측 원형 턴테이블 게이지를 터치해 홀드(정지) 및 회전 스크래치를 수행하고, 우측 수직 슬라이더(h0)로 WSOLA 키 고정 템포(0.5x~1.5x)를 실시간 조절합니다.',
+        badgeColor: 'bg-adobe-cyan text-zinc-950',
+        borderColor: 'border-adobe-cyan'
+      },
+      {
+        num: 3,
+        pin: 'DIGITAL D2~D8',
+        title: '택트 이펙트 스위치 배열 (7종 DSP 트리거)',
+        desc: '피치 시프트(D2), 뮤트/게이트(D3), 테이프 스톱(D4), 비트 리피트(D5), 에코 딜레이(D6), 공명 LPF(D7), 공명 HPF(D8)까지 7가지 DSP 모듈을 즉각 호출하고 고정합니다.',
+        badgeColor: 'bg-adobe-rose text-white',
+        borderColor: 'border-adobe-rose'
+      },
+      {
+        num: 4,
+        pin: 'ANALOG A5',
+        title: '2축 아날로그 조이스틱 (Scratch & Rewind)',
+        desc: '중앙 데드존(460~560) 보정이 적용된 스크래치 전용 컨트롤러입니다. 좌우로 밀면 실제 턴테이블 효과음(turntable.wav)이 속도와 방향에 맞춰 무한 루프 스크래치로 출력됩니다.',
+        badgeColor: 'bg-adobe-violet text-white',
+        borderColor: 'border-adobe-violet'
+      }
+    ];
+
+    let activeHotspot = 0;
+
+    function renderHotspots() {
+      const list = document.getElementById('hotspot-list');
+      list.innerHTML = hotspots.map((item, idx) => {
+        const isSelected = idx === activeHotspot;
+        return `
+          <div onclick="selectHotspot(${idx})"
+            class="rounded-xl border ${isSelected ? item.borderColor + ' bg-adobe-card' : 'border-adobe-border bg-adobe-surface/70 hover:bg-adobe-surface'} p-4 transition-all cursor-pointer">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <span class="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${item.badgeColor}">${item.num}</span>
+                <h3 class="text-sm font-bold text-white">${item.title}</h3>
+              </div>
+              <span class="font-mono text-[10px] text-zinc-400">${item.pin}</span>
+            </div>
+            <p class="mt-2 text-xs leading-relaxed text-zinc-300">${item.desc}</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectHotspot(idx) {
+      activeHotspot = idx;
+      renderHotspots();
+    }
+
+    renderHotspots();
+
+    // ==========================================
+    // 3. 7가지 이펙트 상태 및 계산 로직 (D2 ~ D8 모두 완벽 동작)
+    // ==========================================
+    const fxState = [
+      {
+        pin: 'D2', name: 'PITCH', pct: 59, color: '#38bdf8', bipolar: true,
+        hint: '중앙(47~53%) 기준 좌우로 조절 시 -7.0st ~ +7.0st 음정 시프트가 적용됩니다.'
+      },
+      {
+        pin: 'D3', name: 'GATE', pct: 0, color: '#f43f5e', bipolar: false,
+        hint: '11~84%: 2~18Hz 리듬 볼륨 게이트 작동 / 85% 이상: 완전 음소거(KILL) 모드.'
+      },
+      {
+        pin: 'D4', name: 'TAPE', pct: 0, color: '#fb923c', bipolar: false,
+        hint: '11% 이상부터 테이프가 늘어지듯 재생 속도(1.00x → 0.00x)와 피치가 감속합니다.'
+      },
+      {
+        pin: 'D5', name: 'REPEAT', pct: 0, color: '#facc15', bipolar: false,
+        hint: '11% 이상부터 짧은 비트 루프(450ms → 30ms)가 연속 반복(Stutter)됩니다.'
+      },
+      {
+        pin: 'D6', name: 'ECHO', pct: 33, color: '#4ade80', bipolar: false,
+        hint: '11% 이상부터 딜레이 시간(80ms~600ms)과 피드백(30%~78%) 잔향이 추가됩니다.'
+      },
+      {
+        pin: 'D7', name: 'LPF', pct: 97, color: '#2dd4bf', bipolar: false,
+        hint: '왼쪽으로 돌릴수록 고음역을 컷오프(12.0kHz → 120Hz)하며 공명 필터를 적용합니다.'
+      },
+      {
+        pin: 'D8', name: 'HPF', pct: 0, color: '#c084fc', bipolar: false,
+        hint: '오른쪽으로 돌릴수록 저음역을 컷오프(30Hz → 6.0kHz)하며 하이패스 스윕을 적용합니다.'
+      },
+    ];
+
+    let selectedFxIndex = 0;
+    let tempoPct = 62; // 1.12x
+    let scratchMode = 'NONE';
+    let currentTrackIdx = 0;
+    let trackProgressSec = 157; // 02:37
+
+    const tracks = [
+      { title: 'Example.mp3', duration: 203, baseNotes: [110, 130.81, 146.83, 164.81, 196.0, 164.81, 146.83, 130.81] }
+    ];
+
+    function getFxComputed(fx) {
+      const p = fx.pct;
+      if (fx.pin === 'D2') {
+        let semi = 0;
+        if (p < 47) semi = -7.0 * ((47 - p) / 47.0);
+        else if (p > 53) semi = 7.0 * ((p - 53) / 47.0);
+        const active = !(p >= 47 && p <= 53);
+        return { active, valTxt: `${semi >= 0 ? '+' : ''}${semi.toFixed(1)}st`, badge: active ? 'ACTIVE' : `${p}%`, semi };
+      }
+      if (fx.pin === 'D3') {
+        if (p <= 10) return { active: false, valTxt: 'OFF', badge: `${p}%`, mode: 'OFF', hz: 0 };
+        if (p >= 85) return { active: true, valTxt: 'KILL', badge: 'KILL', mode: 'KILL', hz: 0 };
+        const hz = 2.0 + 16.0 * ((p - 11) / 73.0);
+        return { active: true, valTxt: `${hz.toFixed(0)}Hz`, badge: 'ACTIVE', mode: 'GATE', hz };
+      }
+      if (fx.pin === 'D4') {
+        if (p <= 10) return { active: false, valTxt: '1.00x', badge: `${p}%`, speed: 1.0 };
+        if (p >= 95) return { active: true, valTxt: '0.00x', badge: 'STOP', speed: 0.0 };
+        const spd = Math.max(0.05, 1.0 - 0.95 * ((p - 11) / 84.0));
+        return { active: true, valTxt: `${spd.toFixed(2)}x`, badge: 'ACTIVE', speed: spd };
+      }
+      if (fx.pin === 'D5') {
+        if (p <= 10) return { active: false, valTxt: 'OFF', badge: `${p}%`, ms: 0 };
+        const sec = 0.45 * Math.pow(0.03 / 0.45, (p - 11) / 89.0);
+        const ms = Math.round(sec * 1000);
+        return { active: true, valTxt: `${ms}ms`, badge: 'ACTIVE', ms };
+      }
+      if (fx.pin === 'D6') {
+        if (p <= 10) return { active: false, valTxt: 'OFF', badge: `${p}%`, delaySec: 0, feedback: 0 };
+        const ratio = (p - 11) / 89.0;
+        const delaySec = 0.08 + 0.52 * ratio;
+        const feedback = 0.30 + 0.48 * ratio;
+        return { active: true, valTxt: `${p}%`, badge: 'ACTIVE', delaySec, feedback };
+      }
+      if (fx.pin === 'D7') {
+        const fc = 120.0 * Math.pow(14000.0 / 120.0, p / 100.0);
+        const active = fc < 11800.0;
+        const txt = fc >= 1000 ? `${(fc / 1000).toFixed(1)}k` : `${Math.round(fc)}Hz`;
+        return { active, valTxt: txt, badge: active ? 'ACTIVE' : `${p}%`, fc };
+      }
+      if (fx.pin === 'D8') {
+        const fc = p <= 5 ? 30.0 : 30.0 * Math.pow(6000.0 / 30.0, (p - 6) / 94.0);
+        const active = fc > 32.0;
+        const txt = fc >= 1000 ? `${(fc / 1000).toFixed(1)}k` : `${Math.round(fc)}Hz`;
+        return { active, valTxt: txt, badge: active ? 'ACTIVE' : `${p}%`, fc };
+      }
+      return { active: false, valTxt: `${p}%`, badge: `${p}%` };
+    }
+
+    function renderFxCards() {
+      const grid = document.getElementById('fx-cards-grid');
+      grid.innerHTML = fxState.map((fx, idx) => {
+        const comp = getFxComputed(fx);
+        const isSelected = idx === selectedFxIndex;
+
+        const borderStyle = comp.active ? 'bg-[#1f242d]' : 'border-[#2e2e36] bg-[#141418]';
+        const customBorder = comp.active ? `border-color: ${fx.color};` : '';
+        const selectedRing = isSelected ? 'ring-2 ring-white' : '';
+        const dotColor = comp.active ? fx.color : '#3f3f46';
+        const badgeColor = comp.active ? fx.color : '#71717a';
+
+        let barHtml = '';
+        const fillCol = comp.active ? fx.color : '#52525b';
+        if (fx.bipolar) {
+          const left = Math.min(50, fx.pct);
+          const width = Math.abs(fx.pct - 50);
+          barHtml = `
+            <div class="relative h-2 w-full bg-[#27272a] overflow-hidden">
+              <div style="left:${left}%; width:${width}%; background:${fillCol};" class="absolute top-0 bottom-0"></div>
+              <div class="absolute left-1/2 top-0 bottom-0 w-[1.5px] bg-white"></div>
+            </div>
+          `;
+        } else {
+          barHtml = `
+            <div class="relative h-2 w-full bg-[#27272a] overflow-hidden">
+              <div style="width:${fx.pct}%; background:${fillCol};" class="h-full"></div>
+            </div>
+          `;
+        }
+
+        return `
+          <button onclick="selectFxCard(${idx})" style="${customBorder}"
+            class="rounded-md border ${borderStyle} ${selectedRing} p-2 text-center transition-all cursor-pointer flex flex-col justify-between">
+            <div class="flex items-center justify-between w-full">
+              <span class="font-mono text-[10px] font-bold text-[#71717a]">${fx.pin}</span>
+              <span style="background:${dotColor};" class="h-2 w-2 rounded-full"></span>
+            </div>
+            <div class="mt-1 font-mono text-[11px] font-bold ${comp.active ? 'text-[#f4f4f5]' : 'text-[#a1a1aa]'}">${fx.name}</div>
+            <div class="my-2">${barHtml}</div>
+            <div style="color:${comp.active ? fx.color : '#d4d4d8'};" class="font-mono text-[11px] font-bold">${comp.valTxt}</div>
+            <div style="color:${badgeColor};" class="mt-1 font-mono text-[9px] font-bold">${comp.badge}</div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function updateKnobVisual(pct) {
+      const deg = -135 + (pct / 100) * 270;
+      const indicator = document.getElementById('virtual-knob-indicator');
+      if (indicator) indicator.style.transform = `rotate(${deg}deg)`;
+    }
+
+    function selectFxCard(idx) {
+      selectedFxIndex = idx;
+      const fx = fxState[idx];
+      const comp = getFxComputed(fx);
+      document.getElementById('ctrl-selected-fx-name').textContent = `${fx.pin} ${fx.name} (${comp.valTxt})`;
+      document.getElementById('ctrl-selected-fx-name').style.color = fx.color;
+      document.getElementById('ctrl-knob-slider').value = fx.pct;
+      document.getElementById('ctrl-knob-pct').textContent = `${fx.pct}%`;
+      document.getElementById('ctrl-fx-hint').textContent = fx.hint;
+      updateKnobVisual(fx.pct);
+      renderFxCards();
+    }
+
+    function setSelectedFxValue(val) {
+      const clamped = Math.max(0, Math.min(100, Math.round(val)));
+      const fx = fxState[selectedFxIndex];
+      fx.pct = clamped;
+      const comp = getFxComputed(fx);
+      document.getElementById('ctrl-knob-slider').value = clamped;
+      document.getElementById('ctrl-knob-pct').textContent = `${clamped}%`;
+      document.getElementById('ctrl-selected-fx-name').textContent = `${fx.pin} ${fx.name} (${comp.valTxt})`;
+      updateKnobVisual(clamped);
+      renderFxCards();
+      applyDSPToWebAudio();
+    }
+
+    // 빠른 테스트 프리셋 버튼용 함수
+    function applyQuickFx(fxIdx, pctVal) {
+      selectFxCard(fxIdx);
+      setSelectedFxValue(pctVal);
+      if (!isAudioPlaying) {
+        toggleWebAudio();
+      }
+    }
+
+    document.getElementById('ctrl-knob-slider').addEventListener('input', (e) => {
+      setSelectedFxValue(parseInt(e.target.value, 10));
+    });
+
+    // 로터리 노브 마우스/터치 드래그 조작
+    (function setupRotaryKnobDrag() {
+      const knob = document.getElementById('virtual-knob');
+      let dragging = false;
+      let startY = 0;
+      let startVal = 0;
+
+      knob.addEventListener('mousedown', (e) => {
+        dragging = true;
+        startY = e.clientY;
+        startVal = fxState[selectedFxIndex].pct;
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const delta = Math.round((startY - e.clientY) * 0.65);
+        setSelectedFxValue(startVal + delta);
+      });
+      window.addEventListener('mouseup', () => { dragging = false; });
+
+      knob.addEventListener('touchstart', (e) => {
+        dragging = true;
+        startY = e.touches[0].clientY;
+        startVal = fxState[selectedFxIndex].pct;
+      }, { passive: true });
+      window.addEventListener('touchmove', (e) => {
+        if (!dragging) return;
+        const delta = Math.round((startY - e.touches[0].clientY) * 0.65);
+        setSelectedFxValue(startVal + delta);
+      }, { passive: true });
+      window.addEventListener('touchend', () => { dragging = false; });
+    })();
+
+    function resetAllEffects() {
+      const defaults = [50, 0, 0, 0, 0, 97, 0];
+      fxState.forEach((fx, i) => { fx.pct = defaults[i]; });
+      tempoPct = 50;
+      document.getElementById('ctrl-tempo-slider').value = 50;
+      selectFxCard(selectedFxIndex);
+      updateTopReadout();
+      applyDSPToWebAudio();
+    }
+
+    function calcTempoSpeed(pct) {
+      if (pct >= 48 && pct <= 52) return 1.0;
+      if (pct < 48) return 0.5 + 0.5 * (pct / 48.0);
+      return 1.0 + 0.5 * ((pct - 52) / 48.0);
+    }
+
+    document.getElementById('ctrl-tempo-slider').addEventListener('input', (e) => {
+      tempoPct = parseInt(e.target.value, 10);
+      updateTopReadout();
+    });
+
+    function setScratchMode(mode) {
+      scratchMode = mode;
+      const label = document.getElementById('ctrl-scratch-state');
+      if (mode === 'REWIND') {
+        label.textContent = 'VINYL REWIND -2.5x';
+        label.className = 'font-mono text-[11px] font-bold text-adobe-rose';
+      } else if (mode === 'FORWARD') {
+        label.textContent = 'VINYL FORWARD +2.5x';
+        label.className = 'font-mono text-[11px] font-bold text-adobe-emerald';
+      } else {
+        label.textContent = 'NEUTRAL';
+        label.className = 'font-mono text-[11px] text-zinc-400';
+      }
+      updateTopReadout();
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60).toString().padStart(2, '0');
+      const s = Math.floor(sec % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateTopReadout() {
+      const track = tracks[currentTrackIdx];
+      const tempoSpd = calcTempoSpeed(tempoPct);
+      const tapeSpeed = getFxComputed(fxState[2]).speed;
+      const effectiveSpeed = tempoSpd * tapeSpeed;
+
+      document.getElementById('ctrl-tempo-val').textContent = `${tempoSpd.toFixed(2)}x`;
+
+      let stateTxt = `템포 ${effectiveSpeed.toFixed(2)}x (KEY LOCK)`;
+      if (scratchMode === 'REWIND') stateTxt = 'VINYL REWIND -2.5x';
+      else if (scratchMode === 'FORWARD') stateTxt = 'VINYL FORWARD +2.5x';
+      else if (tapeSpeed < 0.99) stateTxt = `TAPE STOP ${tapeSpeed.toFixed(2)}x`;
+
+      document.getElementById('sim-track-title').textContent = `재생 중: ${track.title}`;
+      document.getElementById('sim-time-readout').innerHTML =
+        `현재 ${formatTime(trackProgressSec)} &nbsp;/&nbsp; 총 시간 ${formatTime(track.duration)} &nbsp;|&nbsp; ${stateTxt}`;
+
+      const ratio = Math.min(100, (trackProgressSec / track.duration) * 100);
+      document.getElementById('sim-progress-bar').style.width = `${ratio}%`;
+    }
+
+    function renderTrackList() {
+      const box = document.getElementById('sim-track-list');
+      box.innerHTML = tracks.map((t, idx) => {
+        const active = idx === currentTrackIdx;
+        return `
+          <div onclick="selectTrack(${idx})"
+            class="px-3 py-2 font-sans cursor-pointer transition-colors ${active ? 'bg-[#2563eb] text-white font-semibold' : 'text-zinc-300 hover:bg-white/5'}">
+            ${t.title}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectTrack(idx) {
+      currentTrackIdx = idx;
+      trackProgressSec = 0;
+      renderTrackList();
+      updateTopReadout();
+    }
+
+    setInterval(() => {
+      const track = tracks[currentTrackIdx];
+      const spd = calcTempoSpeed(tempoPct) * getFxComputed(fxState[2]).speed;
+      if (scratchMode === 'REWIND') {
+        trackProgressSec = Math.max(0, trackProgressSec - 2.5);
+      } else if (scratchMode === 'FORWARD') {
+        trackProgressSec = (trackProgressSec + 2.5) % track.duration;
+      } else {
+        trackProgressSec = (trackProgressSec + spd) % track.duration;
+      }
+      updateTopReadout();
+    }, 1000);
+
+    // ==========================================
+    // 4. Web Audio API 풀 DSP 엔진 (7가지 이펙트 전부 실시간 오디오 구현)
+    // ==========================================
+    let audioCtx = null;
+    let isAudioPlaying = false;
+    let lpfNode = null;
+    let hpfNode = null;
+    let delayNode = null;
+    let delayFeedbackGain = null;
+    let delayWetGain = null;
+    let gateGainNode = null;
+    let masterGainNode = null;
+    let analyserNode = null;
+    let fftDataArray = null;
+    let schedulerTimer = null;
+
+    let stepIndex = 0;
+    let gatePhase = 0;
+    let repeatCounter = 0;
+    let repeatAnchorStep = 0;
+
+    function triggerSynthStep() {
+      if (!audioCtx || !isAudioPlaying) return;
+
+      const tempoSpd = calcTempoSpeed(tempoPct);
+      const tapeInfo = getFxComputed(fxState[2]); // D4 TAPE
+      const repeatInfo = getFxComputed(fxState[3]); // D5 REPEAT
+      const pitchInfo = getFxComputed(fxState[0]); // D2 PITCH
+
+      const effectiveSpeed = tempoSpd * tapeInfo.speed;
+
+      // D4 TAPE STOP 완전 정지(0.00x) 또는 일시 정지 상태면 트리거 생략
+      if (effectiveSpeed < 0.04 && scratchMode === 'NONE') {
+        schedulerTimer = setTimeout(triggerSynthStep, 80);
+        return;
+      }
+
+      // D5 REPEAT (비트 리피트 루프) 처리
+      let activeStep = stepIndex;
+      if (repeatInfo.active && scratchMode === 'NONE') {
+        const loopSteps = Math.max(1, Math.min(4, Math.round(repeatInfo.ms / 110)));
+        activeStep = (repeatAnchorStep + (repeatCounter % loopSteps)) % 8;
+        repeatCounter++;
+      } else {
+        repeatAnchorStep = stepIndex;
+        repeatCounter = 0;
+        stepIndex = (stepIndex + 1) % 8;
+      }
+
+      const now = audioCtx.currentTime;
+      const track = tracks[currentTrackIdx];
+      const baseNote = track.baseNotes[activeStep % track.baseNotes.length];
+
+      // D2 PITCH + D4 TAPE 피치 드롭 + 조이스틱 스크래치 반영
+      const pitchMult = Math.pow(2, (pitchInfo.semi || 0) / 12);
+      const tapePitchFactor = tapeInfo.active ? Math.max(0.2, tapeInfo.speed) : 1.0;
+      const scratchMult = scratchMode === 'REWIND' ? 0.65 : (scratchMode === 'FORWARD' ? 1.55 : 1.0);
+      const freq = baseNote * pitchMult * tapePitchFactor * scratchMult;
+
+      // 신스 리드/베이스 오실레이터
+      const osc1 = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      const env = audioCtx.createGain();
+
+      osc1.type = scratchMode !== 'NONE' ? 'sawtooth' : 'sawtooth';
+      osc2.type = 'triangle';
+      osc1.frequency.setValueAtTime(freq, now);
+      osc2.frequency.setValueAtTime(freq * 2, now);
+
+      const noteDur = repeatInfo.active
+        ? Math.max(0.03, repeatInfo.ms / 1000)
+        : Math.max(0.09, 0.22 / Math.max(0.25, effectiveSpeed));
+
+      env.gain.setValueAtTime(0.001, now);
+      env.gain.linearRampToValueAtTime(0.22, now + 0.012);
+      env.gain.exponentialRampToValueAtTime(0.001, now + noteDur);
+
+      osc1.connect(env);
+      osc2.connect(env);
+      env.connect(lpfNode);
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + noteDur + 0.02);
+      osc2.stop(now + noteDur + 0.02);
+
+      // 4박자 킥 드럼 (저음역 스펙트럼 강조)
+      if (activeStep % 2 === 0 && scratchMode === 'NONE') {
+        const kick = audioCtx.createOscillator();
+        const kickEnv = audioCtx.createGain();
+        kick.type = 'sine';
+        kick.frequency.setValueAtTime(125 * tapePitchFactor, now);
+        kick.frequency.exponentialRampToValueAtTime(38 * tapePitchFactor, now + 0.12);
+        kickEnv.gain.setValueAtTime(0.35, now);
+        kickEnv.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        kick.connect(kickEnv);
+        kickEnv.connect(lpfNode);
+        kick.start(now);
+        kick.stop(now + 0.15);
+      }
+
+      // 다음 스텝 간격 계산 (D5 REPEAT 및 D4 TAPE 반영)
+      let nextIntervalMs = 230 / Math.max(0.15, effectiveSpeed);
+      if (repeatInfo.active && scratchMode === 'NONE') {
+        nextIntervalMs = Math.max(30, repeatInfo.ms);
+      } else if (scratchMode !== 'NONE') {
+        nextIntervalMs = 95;
+      }
+
+      schedulerTimer = setTimeout(triggerSynthStep, nextIntervalMs);
+    }
+
+    function applyDSPToWebAudio() {
+      if (!audioCtx || !lpfNode || !hpfNode || !delayNode) return;
+      const now = audioCtx.currentTime;
+
+      // D7 LPF
+      const lpfInfo = getFxComputed(fxState[5]);
+      lpfNode.frequency.setTargetAtTime(lpfInfo.fc || 12000, now, 0.03);
+
+      // D8 HPF
+      const hpfInfo = getFxComputed(fxState[6]);
+      hpfNode.frequency.setTargetAtTime(hpfInfo.fc || 30, now, 0.03);
+
+      // D6 ECHO
+      const echoInfo = getFxComputed(fxState[4]);
+      if (echoInfo.active) {
+        delayNode.delayTime.setTargetAtTime(echoInfo.delaySec, now, 0.04);
+        delayFeedbackGain.gain.setTargetAtTime(echoInfo.feedback, now, 0.04);
+        delayWetGain.gain.setTargetAtTime(0.65, now, 0.04);
+      } else {
+        delayFeedbackGain.gain.setTargetAtTime(0.0, now, 0.04);
+        delayWetGain.gain.setTargetAtTime(0.0, now, 0.04);
+      }
+    }
+
+    function toggleWebAudio() {
+      const btn = document.getElementById('btn-web-audio');
+      const pill = document.getElementById('sim-status-pill');
+
+      if (!isAudioPlaying) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        lpfNode = audioCtx.createBiquadFilter();
+        lpfNode.type = 'lowpass';
+        lpfNode.Q.value = 3.0;
+
+        hpfNode = audioCtx.createBiquadFilter();
+        hpfNode.type = 'highpass';
+        hpfNode.Q.value = 2.8;
+
+        // D6 ECHO 딜레이 루프 구성
+        delayNode = audioCtx.createDelay(1.5);
+        delayFeedbackGain = audioCtx.createGain();
+        delayWetGain = audioCtx.createGain();
+
+        // D3 GATE 볼륨 게이트 노드
+        gateGainNode = audioCtx.createGain();
+        gateGainNode.gain.value = 1.0;
+
+        masterGainNode = audioCtx.createGain();
+        masterGainNode.gain.value = 0.75;
+
+        analyserNode = audioCtx.createAnalyser();
+        analyserNode.fftSize = 2048;
+        fftDataArray = new Uint8Array(analyserNode.frequencyBinCount);
+
+        // 신호 체인 연결: LPF -> HPF -> (Dry + Echo Delay) -> Gate -> Master -> Analyser -> Out
+        lpfNode.connect(hpfNode);
+        hpfNode.connect(gateGainNode);
+
+        hpfNode.connect(delayNode);
+        delayNode.connect(delayFeedbackGain);
+        delayFeedbackGain.connect(delayNode);
+        delayNode.connect(delayWetGain);
+        delayWetGain.connect(gateGainNode);
+
+        gateGainNode.connect(masterGainNode);
+        masterGainNode.connect(analyserNode);
+        analyserNode.connect(audioCtx.destination);
+
+        isAudioPlaying = true;
+        applyDSPToWebAudio();
+        triggerSynthStep();
+
+        btn.innerHTML = '<span>■ 시뮬레이터 오디오 정지</span>';
+        btn.className = 'inline-flex items-center gap-2 rounded-full bg-adobe-rose px-5 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-rose-500/20 hover:brightness-110 transition-all cursor-pointer';
+        pill.textContent = '● LIVE DSP AUDIO ACTIVE';
+        pill.className = 'rounded bg-adobe-emerald/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-adobe-emerald border border-adobe-emerald/30';
+      } else {
+        isAudioPlaying = false;
+        clearTimeout(schedulerTimer);
+        if (audioCtx) {
+          audioCtx.close();
+          audioCtx = null;
+        }
+        btn.innerHTML = '<span>▶ 시뮬레이터 오디오 재생</span>';
+        btn.className = 'inline-flex items-center gap-2 rounded-full bg-adobe-emerald px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-lg shadow-emerald-500/20 hover:brightness-110 transition-all cursor-pointer';
+        pill.textContent = '● STANDBY (오디오 재생을 눌러 청음)';
+        pill.className = 'rounded bg-zinc-800 px-2.5 py-0.5 font-mono text-[10px] font-bold text-zinc-400 border border-zinc-700';
+      }
+    }
+
+    // ==========================================
+    // 5. 32밴드 실시간 주파수 스펙트럼 & D3 GATE 실시간 처리 루프
+    // ==========================================
+    const specCanvas = document.getElementById('spectrum-canvas');
+    const specCtx = specCanvas.getContext('2d');
+    const NUM_BANDS = 32;
+    const smoothBands = new Float32Array(NUM_BANDS);
+    let animPhase = 0;
+    let lastFrameTime = performance.now();
+
+    function resizeSpectrumCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = specCanvas.getBoundingClientRect();
+      specCanvas.width = rect.width * dpr;
+      specCanvas.height = rect.height * dpr;
+      specCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener('resize', resizeSpectrumCanvas);
+    resizeSpectrumCanvas();
+
+    function drawSpectrumLoop(nowMs) {
+      const dt = Math.min(0.1, (nowMs - lastFrameTime) / 1000);
+      lastFrameTime = nowMs;
+
+      // D3 GATE 실시간 볼륨 게이팅 적용 (OFF / GATE 2~18Hz / KILL)
+      const gateInfo = getFxComputed(fxState[1]);
+      let gateMultiplier = 1.0;
+      if (gateInfo.mode === 'KILL') {
+        gateMultiplier = 0.0;
+      } else if (gateInfo.mode === 'GATE') {
+        gatePhase = (gatePhase + 2 * Math.PI * gateInfo.hz * dt) % (2 * Math.PI);
+        const sq = Math.tanh(Math.sin(gatePhase) * 6.0);
+        gateMultiplier = Math.max(0.0, Math.min(1.0, (sq + 1.0) * 0.5));
+      }
+
+      if (isAudioPlaying && audioCtx && gateGainNode) {
+        gateGainNode.gain.setTargetAtTime(gateMultiplier, audioCtx.currentTime, 0.008);
+      }
+
+      const w = specCanvas.getBoundingClientRect().width;
+      const h = specCanvas.getBoundingClientRect().height;
+      specCtx.clearRect(0, 0, w, h);
+
+      specCtx.strokeStyle = '#222228';
+      specCtx.lineWidth = 1;
+      [0.25, 0.5, 0.75].forEach(gy => {
+        specCtx.beginPath();
+        specCtx.moveTo(0, h * gy);
+        specCtx.lineTo(w, h * gy);
+        specCtx.stroke();
+      });
+
+      const padX = 10;
+      const usableW = w - padX * 2;
+      const slotW = usableW / NUM_BANDS;
+      const barW = Math.max(3, slotW - 3);
+
+      // 오디오 재생 중에는 실제 AnalyserNode FFT 데이터 사용, 대기 중에는 데모 파형 표시
+      if (isAudioPlaying && analyserNode && fftDataArray) {
+        analyserNode.getByteFrequencyData(fftDataArray);
+        const nyquist = audioCtx.sampleRate / 2;
+        const minFreq = 40;
+        const maxFreq = 14000;
+
+        for (let i = 0; i < NUM_BANDS; i++) {
+          const f0 = minFreq * Math.pow(maxFreq / minFreq, i / NUM_BANDS);
+          const f1 = minFreq * Math.pow(maxFreq / minFreq, (i + 1) / NUM_BANDS);
+          const bin0 = Math.max(1, Math.floor((f0 / nyquist) * fftDataArray.length));
+          const bin1 = Math.max(bin0 + 1, Math.min(fftDataArray.length - 1, Math.floor((f1 / nyquist) * fftDataArray.length)));
+
+          let sum = 0;
+          for (let b = bin0; b <= bin1; b++) sum += fftDataArray[b];
+          const avg = sum / (bin1 - bin0 + 1);
+          const boost = 1.0 + (i / NUM_BANDS) * 1.4;
+          const target = Math.min(0.96, (avg / 255) * boost);
+
+          if (target > smoothBands[i]) smoothBands[i] += (target - smoothBands[i]) * 0.65;
+          else smoothBands[i] += (target - smoothBands[i]) * 0.25;
+        }
+      } else {
+        const spd = calcTempoSpeed(tempoPct) * getFxComputed(fxState[2]).speed;
+        const repeatBoost = getFxComputed(fxState[3]).active ? 2.2 : 1.0;
+        animPhase += (scratchMode !== 'NONE' ? 0.24 : 0.08 * spd * repeatBoost);
+
+        const lpfRatio = fxState[5].pct / 100;
+        const hpfRatio = fxState[6].pct / 100;
+
+        for (let i = 0; i < NUM_BANDS; i++) {
+          const normIdx = i / NUM_BANDS;
+          const beat = Math.pow(Math.max(0, Math.sin(animPhase * 2.1)), 3) * (1.0 - normIdx * 0.75);
+          const midWave = 0.45 + 0.35 * Math.sin(animPhase * 1.3 + i * 0.42) * Math.cos(animPhase * 0.7 - i * 0.25);
+          let target = Math.min(0.95, Math.max(0.05, (beat * 0.65 + midWave * 0.55) * gateMultiplier));
+
+          if (normIdx > lpfRatio) target *= 0.1;
+          if (normIdx < hpfRatio * 0.75) target *= 0.1;
+          if (spd < 0.05 && scratchMode === 'NONE') target *= 0.15;
+
+          smoothBands[i] += (target - smoothBands[i]) * 0.3;
+        }
+      }
+
+      for (let i = 0; i < NUM_BANDS; i++) {
+        const x0 = padX + i * slotW;
+        const barH = smoothBands[i] * (h - 24);
+        const y0 = (h - 16) - barH;
+
+        if (i < 10) specCtx.fillStyle = '#3b82f6';
+        else if (i < 22) specCtx.fillStyle = '#06b6d4';
+        else specCtx.fillStyle = '#a855f7';
+
+        if (barH > 1) specCtx.fillRect(x0, y0, barW, barH);
+      }
+
+      specCtx.fillStyle = '#71717a';
+      specCtx.font = '9px "JetBrains Mono", monospace';
+      specCtx.textAlign = 'center';
+      [
+        [0.08, '60Hz'],
+        [0.32, '250Hz'],
+        [0.56, '1kHz'],
+        [0.78, '4kHz'],
+        [0.95, '12kHz']
+      ].forEach(([pos, txt]) => {
+        specCtx.fillText(txt, padX + pos * usableW, h - 4);
+      });
+
+      requestAnimationFrame(drawSpectrumLoop);
+    }
+
+    // ==========================================
+    // 6. 모달 제어
+    // ==========================================
+    function openDownloadModal() {
+      const m = document.getElementById('download-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeDownloadModal() {
+      const m = document.getElementById('download-modal');
+      m.classList.remove('flex');
+      m.classList.add('hidden');
+    }
+
+    function confirmAndDownload(event) {
+      if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+
+      // 1. 모달 즉시 닫기
+      closeDownloadModal();
+
+      // 2. 파일 1회 다운로드 실행
+      const fileUrl = "./DIY DJ CONTROLLER_배포판.zip";
+      const link = document.createElement("a");
+      link.href = fileUrl;
+      link.download = "DIY DJ CONTROLLER_배포판.zip";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    // 초기 렌더링 실행
+    selectFxCard(0);
+    renderTrackList();
+    updateTopReadout();
+    requestAnimationFrame(drawSpectrumLoop);
+  </script>
+</body>
+</html>
